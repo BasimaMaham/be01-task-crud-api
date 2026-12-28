@@ -1,7 +1,11 @@
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-app = FastAPI()
+app = FastAPI(
+    title="Task API",
+    description="An in-memory CRUD API for managing to-do tasks.",
+    version="1.0",
+)
 
 tasks = [
     {"id": 1, "title": "Set up FastAPI server", "done": True},
@@ -10,7 +14,7 @@ tasks = [
 ]
 
 
-@app.get("/")
+@app.get("/", summary="API overview and available endpoints")
 def read_root():
     return {
         "name": "Task API",
@@ -19,17 +23,17 @@ def read_root():
     }
 
 
-@app.get("/health")
+@app.get("/health", summary="Check if the server is alive")
 def health_check():
     return {"status": "ok"}
 
 
-@app.get("/tasks")
+@app.get("/tasks", summary="List all tasks")
 def list_tasks():
     return tasks
 
 
-@app.get("/tasks/{task_id}")
+@app.get("/tasks/{task_id}", summary="Get a single task by ID")
 def get_task(task_id: int):
     task = next((t for t in tasks if t["id"] == task_id), None)
     if not task:
@@ -40,7 +44,7 @@ def get_task(task_id: int):
     return task
 
 
-@app.post("/tasks", status_code=201)
+@app.post("/tasks", status_code=201, summary="Create a new task")
 async def create_task(request: Request):
     try:
         body = await request.json()
@@ -73,7 +77,7 @@ async def create_task(request: Request):
     return new_task
 
 
-@app.put("/tasks/{task_id}")
+@app.put("/tasks/{task_id}", summary="Update a task's title and/or done status")
 async def update_task(task_id: int, request: Request):
     task = next((t for t in tasks if t["id"] == task_id), None)
     if not task:
@@ -117,7 +121,7 @@ async def update_task(task_id: int, request: Request):
     return task
 
 
-@app.delete("/tasks/{task_id}", status_code=204)
+@app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task by ID")
 def delete_task(task_id: int):
     task = next((t for t in tasks if t["id"] == task_id), None)
     if not task:
