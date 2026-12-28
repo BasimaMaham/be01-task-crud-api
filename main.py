@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 app = FastAPI()
@@ -71,3 +71,59 @@ async def create_task(request: Request):
     }
     tasks.append(new_task)
     return new_task
+
+
+@app.put("/tasks/{task_id}")
+async def update_task(task_id: int, request: Request):
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if not task:
+        return JSONResponse(
+            status_code=404,
+            content={"error": f"Task {task_id} not found"},
+        )
+
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Invalid JSON body"},
+        )
+
+    if not isinstance(body, dict) or ("title" not in body and "done" not in body):
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Provide at least 'title' or 'done' to update"},
+        )
+
+    if "title" in body:
+        title = body["title"]
+        if not isinstance(title, str) or not title.strip():
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Field 'title' must be a non-empty string"},
+            )
+        task["title"] = title.strip()
+
+    if "done" in body:
+        done = body["done"]
+        if not isinstance(done, bool):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Field 'done' must be a boolean (true/false)"},
+            )
+        task["done"] = done
+
+    return task
+
+
+@app.delete("/tasks/{task_id}", status_code=204)
+def delete_task(task_id: int):
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if not task:
+        return JSONResponse(
+            status_code=404,
+            content={"error": f"Task {task_id} not found"},
+        )
+    tasks.remove(task)
+    return Response(status_code=204)
