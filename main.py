@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Request, Response
+from typing import Optional
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 app = FastAPI(
@@ -7,11 +8,16 @@ app = FastAPI(
     version="1.0",
 )
 
-tasks = [
-    {"id": 1, "title": "Set up FastAPI server", "done": True},
-    {"id": 2, "title": "Build CRUD endpoints", "done": False},
-    {"id": 3, "title": "Push project to GitHub", "done": False},
-]
+
+def get_seed_tasks() -> list[dict]:
+    return [
+        {"id": 1, "title": "Set up FastAPI server", "done": True},
+        {"id": 2, "title": "Build CRUD endpoints", "done": False},
+        {"id": 3, "title": "Push project to GitHub", "done": False},
+    ]
+
+
+tasks: list[dict] = get_seed_tasks()
 
 
 @app.get("/", summary="API overview and available endpoints")
@@ -19,7 +25,7 @@ def read_root():
     return {
         "name": "Task API",
         "version": "1.0",
-        "endpoints": ["/tasks"],
+        "endpoints": ["/tasks", "/health", "/stats", "/reset"],
     }
 
 
@@ -28,9 +34,42 @@ def health_check():
     return {"status": "ok"}
 
 
-@app.get("/tasks", summary="List all tasks")
-def list_tasks():
-    return tasks
+@app.get("/stats", summary="Get task completion statistics")
+def get_stats():
+    total = len(tasks)
+    done_count = sum(1 for t in tasks if t["done"])
+    return {"total": total, "done": done_count, "open": total - done_count}
+
+
+@app.post("/reset", summary="Reset tasks back to the 3 default example items")
+def reset_tasks():
+    global tasks
+    tasks = get_seed_tasks()
+    return {"message": "Tasks reset to default seed data", "tasks": tasks}
+
+
+@app.get("/tasks", summary="List all tasks (supports filtering, search, and pagination)")
+def list_tasks(
+    done: Optional[bool] = Query(default=None, description="Filter by completion status"),
+    search: Optional[str] = Query(default=None, description="Case-insensitive title search"),
+    limit: Optional[int] = Query(default=None, ge=1, description="Max number of tasks to return"),
+    offset: int = Query(default=0, ge=0, description="Number of tasks to skip"),
+):
+    result = tasks
+
+    if done is not None:
+        result = [t for t in result if t["done"] == done]
+
+    if search is not None and search.strip():
+        needle = search.strip().lower()
+        result = [t for t in result if needle in t["title"].lower()]
+
+    if limit is not None:
+        result = result[offset : offset + limit]
+    elif offset > 0:
+        result = result[offset:]
+
+    return result
 
 
 @app.get("/tasks/{task_id}", summary="Get a single task by ID")
